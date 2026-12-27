@@ -16,7 +16,7 @@ function decode(buffer,project){
  return Array.from({length:a.count},(_,j)=>n===1?get(off+j*stride):Array.from({length:n},(_,k)=>get(off+j*stride+k*s)))};
  const result=[];
  function append(node,name,transformY=y=>y){
-  for(const p of g.meshes[node.mesh].primitives){const vertices=read(p.attributes.POSITION),ix=p.indices===undefined?vertices.map((_,i)=>i):read(p.indices),material=g.materials[p.material]?.pbrMetallicRoughness||{},color=material.baseColorFactor?.slice(0,3)||[.8,.76,.7],rough=material.roughnessFactor??.75,points=vertices.map(v=>[v[0],transformY(v[1]),v[2]]),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],arr=[];
+  for(const p of g.meshes[node.mesh].primitives){const vertices=read(p.attributes.POSITION),ix=p.indices===undefined?vertices.map((_,i)=>i):read(p.indices),material=g.materials[p.material]?.pbrMetallicRoughness||{},color=name.startsWith('tree-')?[.39,.48,.33]:(material.baseColorFactor?.slice(0,3)||[.8,.76,.7]),rough=material.roughnessFactor??.75,points=vertices.map(v=>[v[0],transformY(v[1]),v[2]]),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],arr=[];
    for(const v of points)for(let k=0;k<3;k++){min[k]=Math.min(min[k],v[k]);max[k]=Math.max(max[k],v[k])}
    for(let i=0;i<ix.length;i+=3){const a=points[ix[i]],b=points[ix[i+1]],c=points[ix[i+2]],n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])arr.push(...v,...n)}
    result.push({name,color,rough,min,max,verts:new Float32Array(arr)})
@@ -57,20 +57,31 @@ function mount(options){
   program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   attrs=['p','n'].map(x=>gl.getAttribLocation(program,x));uniform=Object.fromEntries(['vp','col','rough','eye','selection','tint'].map(x=>[x,gl.getUniformLocation(program,x)]));gl.enableVertexAttribArray(attrs[0]);gl.enableVertexAttribArray(attrs[1]);gl.enable(gl.DEPTH_TEST);}
   meshes=data.map(m=>{let b=null;if(gl){b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,m.verts,gl.STATIC_DRAW)}const slot=unitNo(m.name),u=slot?ids.get(slot.join('-')):null;return {...m,b,u}});
-  function selection(m){const u=m.u,selected=u&&(u.id===hover||u.id===options.selected),show=u&&options.showColors&&(!options.filter||options.filter(u));return {color:selected?[.96,.91,.75]:(tints[u?.status]||[0,0,0]),mix:selected ? .84 : show ? .68 : 0}}
+  function selection(m){const u=m.u,selected=u&&(u.id===hover||u.id===options.selected),show=u&&options.showColors&&(!options.filter||options.filter(u));return {color:selected?[.96,.91,.75]:(tints[u?.status]||[0,0,0]),mix:selected ? .84 : show ? .53 : 0}}
   function software(){
-   const ratio=canvas.width/width;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
-   const fw=norm(sub([0,11.3,0],eye)),rt=norm(cross(fw,[0,1,0])),up=cross(rt,fw),f=height/(2*Math.tan(36*Math.PI/360)),light=norm([-.48,.83,.31]),faces=[];
-   const project=v=>{const q=sub(v,eye),z=dot(q,fw);return [width/2+dot(q,rt)*f/z,height/2-dot(q,up)*f/z,z]};
-   for(const m of meshes){const arr=m.verts,sel=selection(m);for(let j=0;j<arr.length;j+=18){const a=[arr[j],arr[j+1],arr[j+2]],b=[arr[j+6],arr[j+7],arr[j+8]],c=[arr[j+12],arr[j+13],arr[j+14]],n=[arr[j+3],arr[j+4],arr[j+5]];if(dot(n,sub(eye,a))<=0)continue;const p=[project(a),project(b),project(c)];if(p.some(v=>v[2]<=.1))continue;const illumination=.58+.19*n[1]+.49*Math.max(0,dot(n,light)),reflection=m.rough<.4 ? .12 : 0;const rgb=m.color.map((x,i)=>Math.round(clamp((x*illumination+reflection*[.56,.69,.76][i])*(1-sel.mix)+sel.color[i]*sel.mix,0,1)*255));faces.push({p,z:(p[0][2]+p[1][2]+p[2][2])/3,color:'rgb('+rgb.join(',')+')'})}}
-   faces.sort((a,b)=>b.z-a.z);ctx.lineJoin='round';ctx.lineWidth=.48;for(const face of faces){const p=face.p;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);ctx.lineTo(p[1][0],p[1][1]);ctx.lineTo(p[2][0],p[2][1]);ctx.closePath();ctx.fillStyle=ctx.strokeStyle=face.color;ctx.fill();ctx.stroke()}
+   // True software depth buffer: facade details must occlude the core correctly
+   // even without WebGL. Inverse depth is interpolated in screen space.
+   const w=canvas.width,h=canvas.height,img=ctx.createImageData(w,h),px=img.data,depth=new Float32Array(w*h);
+   const fw=norm(sub([0,11.3,0],eye)),rt=norm(cross(fw,[0,1,0])),up=cross(rt,fw),f=h/(2*Math.tan(36*Math.PI/360)),light=norm([-.48,.83,.31]);
+   function project(v){const q=sub(v,eye),z=dot(q,fw);return [w/2+dot(q,rt)*f/z,h/2-dot(q,up)*f/z,z]}
+   function triangle(a,b,c,rgb){
+    if(Math.min(a[2],b[2],c[2])<=.1)return;
+    const den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<.0001)return;
+    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+    const ia=1/a[2],ib=1/b[2],ic=1/c[2],da=(b[1]-c[1])/den,db=(c[1]-a[1])/den;
+    for(let y=y0;y<=y1;y++){let u=((b[1]-c[1])*(x0+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den,v=((c[1]-a[1])*(x0+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den;let i=y*w+x0;
+      for(let x=x0;x<=x1;x++,i++,u+=da,v+=db){const q=1-u-v;if(u<-.0001||v<-.0001||q<-.0001)continue;const z=u*ia+v*ib+q*ic;if(z<=depth[i])continue;depth[i]=z;const j=4*i;px[j]=rgb[0];px[j+1]=rgb[1];px[j+2]=rgb[2];px[j+3]=255}
+    }
+   }
+   for(const m of meshes){const arr=m.verts,sel=selection(m);for(let j=0;j<arr.length;j+=18){const a=[arr[j],arr[j+1],arr[j+2]],b=[arr[j+6],arr[j+7],arr[j+8]],c=[arr[j+12],arr[j+13],arr[j+14]],n=[arr[j+3],arr[j+4],arr[j+5]];if(dot(n,sub(eye,a))<=0)continue;const illumination=.58+.19*n[1]+.49*Math.max(0,dot(n,light)),reflection=m.rough<.4 ?.12:0;const rgb=m.color.map((x,i)=>Math.round(clamp((x*illumination+reflection*[.56,.69,.76][i])*(1-sel.mix)+sel.color[i]*sel.mix,0,1)*255));triangle(project(a),project(b),project(c),rgb)}}
+   ctx.putImageData(img,0,0)
   }
-  function render(){raf=0;if(dead)return;const cy=Math.cos(camera.pitch),dist=49/camera.zoom;eye=[Math.sin(camera.yaw)*cy*dist,11.3+Math.sin(camera.pitch)*dist,Math.cos(camera.yaw)*cy*dist];if(gl){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(uniform.vp,false,multiply(persp(width/height),look(eye,[0,11.3,0])));gl.uniform3fv(uniform.eye,eye);
-   for(const m of meshes){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(attrs[1],3,gl.FLOAT,false,24,12);gl.uniform3fv(uniform.col,m.color);gl.uniform1f(uniform.rough,m.rough);const u=m.u,selected=u&&(u.id===hover||u.id===options.selected),show=u&&options.showColors&&(!options.filter||options.filter(u));gl.uniform3fv(uniform.tint,selected?[.96,.91,.75]:(tints[u?.status]||[0,0,0]));gl.uniform1f(uniform.selection,selected ? .84 : show ? .68 : 0);gl.drawArrays(gl.TRIANGLES,0,m.verts.length/6)}}else software();
+  function render(){raf=0;if(dead)return;const cy=Math.cos(camera.pitch),dist=53/camera.zoom;eye=[Math.sin(camera.yaw)*cy*dist,11.3+Math.sin(camera.pitch)*dist,Math.cos(camera.yaw)*cy*dist];if(gl){gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniformMatrix4fv(uniform.vp,false,multiply(persp(width/height),look(eye,[0,11.3,0])));gl.uniform3fv(uniform.eye,eye);
+   for(const m of meshes){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(attrs[1],3,gl.FLOAT,false,24,12);gl.uniform3fv(uniform.col,m.color);gl.uniform1f(uniform.rough,m.rough);const u=m.u,selected=u&&(u.id===hover||u.id===options.selected),show=u&&options.showColors&&(!options.filter||options.filter(u));gl.uniform3fv(uniform.tint,selected?[.96,.91,.75]:(tints[u?.status]||[0,0,0]));gl.uniform1f(uniform.selection,selected ? .84 : show ? .53 : 0);gl.drawArrays(gl.TRIANGLES,0,m.verts.length/6)}}else software();
    const a=(camera.yaw%(2*Math.PI)+2*Math.PI)%(2*Math.PI);facing.textContent='الواجهة '+['الأمامية','اليمنى','الخلفية','اليسرى'][Math.round(a/(Math.PI/2))%4];
   }
   function schedule(){if(!raf)raf=requestAnimationFrame(render)}
-  function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);width=Math.max(1,r.width);height=Math.max(1,r.height);canvas.width=width*d;canvas.height=height*d;schedule()}
+  function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,gl?2:1.35);width=Math.max(1,r.width);height=Math.max(1,r.height);canvas.width=width*d;canvas.height=height*d;schedule()}
   function pick(e){const r=canvas.getBoundingClientRect(),nx=((e.clientX-r.left)/width*2-1)*width/height,ny=1-(e.clientY-r.top)/height*2,fw=norm(sub([0,11.3,0],eye)),rt=norm(cross(fw,[0,1,0])),up=cross(rt,fw),f=Math.tan(36*Math.PI/360),v=norm(fw.map((x,i)=>x+f*(nx*rt[i]+ny*up[i])));let found=null,best=Infinity;
    for(const m of meshes){if(!m.u)continue;const mx=(m.min[0]+m.max[0])/2,mz=(m.min[2]+m.max[2])/2;if(m.name.includes('-side-')?eye[0]*Math.sign(mx)<Math.abs(mx):eye[2]*Math.sign(mz)<Math.abs(mz))continue;let t0=0,t1=Infinity;for(let i=0;i<3;i++){if(Math.abs(v[i])<1e-8){if(eye[i]<m.min[i]||eye[i]>m.max[i]){t0=Infinity;break}continue}let a=(m.min[i]-eye[i])/v[i],b=(m.max[i]-eye[i])/v[i];t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));if(t0>t1)break}
     if(t0<=t1&&t0<best){best=t0;found=m.u}
