@@ -3,7 +3,7 @@ const APP={
 aqar:{name:'عقار 360',en:'AQAR 360',icon:'⌂',color:'#285c4d',accent2:'#d6b981',tint:'#eaf2ed',nav:[['explore','استكشف العقارات','⌕'],['favorites','المفضلة','♡'],['compare','المقارنة','≋'],['finance','حاسبة التمويل','◈']]},
 amlak:{name:'أملاك',en:'AMLAK PROPERTY',icon:'▦',color:'#183b57',accent2:'#60a69a',tint:'#e8f0f5',nav:[['dashboard','نظرة عامة','▦'],['units','الوحدات والمباني','⌂'],['contracts','العقود','▤'],['payments','المدفوعات','◈'],['maintenance','الصيانة','⚒'],['integration','التكاملات','↔']]},
 baseera:{name:'بصيرة',en:'BASEERA INSIGHTS',icon:'◈',color:'#193b47',accent2:'#c3a269',tint:'#e9f1f1',nav:[['dashboard','نظرة السوق','▦'],['districts','تحليل الأحياء','⌂'],['transactions','الصفقات','▤'],['calculator','دراسة الجدوى','◈'],['integration','مصادر البيانات','↔']]},
-wareef:{name:'وريف',en:'WAREEF OFF-PLAN',icon:'◫',color:'#395747',accent2:'#c3a578',tint:'#eef3ec',nav:[['dashboard','لوحة التحكم','▦'],['projects','المشاريع','⌂'],['map','خريطة الوحدات','⌖'],['licenses','التراخيص والطلبات','▤'],['reservations','الحجوزات','◈'],['integration','الربط مع الهيئة','↔']]}
+wareef:{name:'وريف',en:'WAREEF OFF-PLAN',icon:'◫',color:'#6b3186',accent2:'#008fa6',tint:'#f2edf7',nav:[['dashboard','لوحة التحكم','▦'],['projects','المشاريع','⌂'],['map','خريطة الوحدات','⌖'],['licenses','التراخيص والطلبات','▤'],['reservations','الحجوزات','◈'],['integration','الربط مع الهيئة','↔']]}
 }[mode];
 document.title=APP.name+' | '+APP.en;document.documentElement.style.setProperty('--accent',APP.color);document.documentElement.style.setProperty('--accent2',APP.accent2);document.documentElement.style.setProperty('--tint',APP.tint);
 const root=document.querySelector('#app'),modalEl=document.querySelector('#modal'),toastEl=document.querySelector('#toast');
