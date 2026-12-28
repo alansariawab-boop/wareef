@@ -44,7 +44,7 @@ function undoFacadeRegions(){if(!isRole('developer'))return;const prev=regionUnd
 
 function roleLog(message){activityData=[{time:new Date().toLocaleString('ar-SA'),actor:roles[roleMode].label,message},...activityData].slice(0,50);save('activity',activityData);}
 function isRole(...allowed){if(allowed.includes(roleMode))return true;toast('هذه الوظيفة غير متاحة في الواجهة الحالية');return false}
-function setRole(r){if(!roles[r])return;location.href='./login.html?role='+r+'&project='+projectKey;}
+function setRole(r){if(!roles[r])return;location.href='./login.html?v=16&role='+r+'&project='+projectKey;}
 function setProject(key){if(!['livein','najd'].includes(key))return;location.href='./'+roleFiles[roleMode]+'?project='+key+'#'+rolePage;}
 function roleGo(p){if(!roles[roleMode].nav.some(x=>x[0]===p))return toast('هذه الشاشة غير متاحة للدور الحالي');rolePage=p;drawMode='';cancelDraw();if(location.hash!=='#'+p)history.pushState(null,'','#'+p);render();window.scrollTo({top:0,behavior:'smooth'});}
 window.addEventListener('popstate',()=>{rolePage=readRolePage();drawMode='';cancelDraw();closeModal();render()});
