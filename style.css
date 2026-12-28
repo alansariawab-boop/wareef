@@ -367,3 +367,6 @@ table .btn{min-height:33px;padding:5px 13px;font-size:12px}
 #loginFields{display:grid;gap:14px}#loginFields label{display:grid;gap:7px;font-size:13px;font-weight:600}#loginFields input{width:100%;padding:13px;border:1px solid #d8d8dd;border-radius:12px;direction:ltr;font-size:16px}
 .login-submit{width:100%;justify-content:center}.login-switch{border:0;background:transparent;color:#71398b;cursor:pointer;padding:8px}.login-note{font-size:11px;text-align:center}
 @media(max-width:600px){.role-brand-crop{width:85px!important;height:44px!important}.role-brand-crop img{width:116px!important;left:-15px!important;top:-40px!important}.table-pagination{flex-wrap:wrap}}
+
+/* Homepage: project cards are the first content; never show the redundant hero. */
+.portal-body .portal-intro{display:none!important}
