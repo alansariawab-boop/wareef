@@ -7,7 +7,7 @@ window.APP_PROJECT=new URLSearchParams(location.search).get('project')==='najd'?
  const allowed=new Set(['liwanUnits','facadeRegionsV2','customFacadeMapsV5','facadeImages','liwanMeta','reservations','requests','activity','unitPhotosV6','projects','sideMapsV8','projectFilesV8','modelMapsV8','regaSyncV8']);
  let workspace=localStorage.getItem('wareef-cloud-workspace');
  if(!workspace){workspace=crypto.randomUUID();localStorage.setItem('wareef-cloud-workspace',workspace)}
- const headers={'apikey':apiKey,'x-wareef-workspace':workspace,'Content-Type':'application/json'};
+ const headers={'apikey':apiKey,'x-client-info':workspace,'Content-Type':'application/json'};
  const pendingKey='wareef-cloud-pending-'+project;
  let pending=new Set();try{pending=new Set(JSON.parse(localStorage.getItem(pendingKey)||'[]'))}catch{}
  function persistPending(){try{localStorage.setItem(pendingKey,JSON.stringify([...pending]))}catch{}}
