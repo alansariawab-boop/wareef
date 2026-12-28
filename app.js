@@ -16,7 +16,7 @@ const percent=(a,b)=>b?Math.round(a/b*100):0;
 const date=()=>new Date().toISOString().slice(0,10);
 const storeKey=(key)=>'real-estate-demo-'+(mode==='wareef'&&window.APP_PROJECT==='najd'?'wareefNajd':mode)+'-'+key;
 function read(key,init){try{const val=localStorage.getItem(storeKey(key));return val?JSON.parse(val):JSON.parse(JSON.stringify(init));}catch{return JSON.parse(JSON.stringify(init))}}
-function save(key,val){try{localStorage.setItem(storeKey(key),JSON.stringify(val));}catch{toast('تعذر الحفظ المحلي')}}
+function save(key,val){try{localStorage.setItem(storeKey(key),JSON.stringify(val));window.WareefCloud?.save(key);}catch{toast('تعذر الحفظ المحلي')}}
 let page=APP.nav[0][0],favorites=read('favorites',[]),compare=read('compare',[]),unitData=read('units',units),contractData=read('contracts',contracts),paymentData=read('payments',payments),ticketData=read('tickets',tickets),projectData=read('projects',offPlans),requestData=read('requests',window.APP_PROJECT==='najd'?[]:licenseRequests),resData=read('reservations',window.APP_PROJECT==='najd'?[]:reservations);
 let filters={query:'',city:'الكل',type:'الكل',budget:'الكل',view:'cards',sort:'default',status:'الكل',month:'الكل',district:'الكل'},lastSync=read('sync','لم تتم المزامنة بعد');
 function toast(msg){toastEl.innerHTML='<div class="toast">'+esc(msg)+'</div>';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>toastEl.innerHTML='',3300)}
